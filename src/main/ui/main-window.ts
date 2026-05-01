@@ -17,7 +17,6 @@ import {
 import path from 'node:path'
 import { DEFAULT_VIDEO_MODELS, DEFAULT_SNAPSHOT_MODELS } from '../semantic/constants'
 import { syncAutoStartSetting } from '../auto-start'
-import { DEFAULT_EDITION, type AppEditionConfig } from '../../shared/edition'
 import log from '../logger'
 import { updateTrayMenu } from './tray'
 import { exportDatabaseZip } from './database-export'
@@ -25,10 +24,7 @@ import { integrations } from '../integrations'
 import { listInstalledApps } from '../apps/installed-apps'
 import type { ApiKeyManager } from '../settings/api-key-manager'
 import type { CustomEndpointManager } from '../settings/custom-endpoint-manager'
-import type { AccessProvider } from '../access'
 import type {
-  AccessState,
-  ConsentOutcome,
   CustomEndpointConfig,
   LlmHealthStatus,
   MainWindowStatus,
@@ -37,7 +33,6 @@ import type {
   McpRegistrationStatus,
   ObservationState,
   SemanticPipelineMode,
-  SubscriptionPlan,
 } from '../../shared/types'
 import type { CaptureSettingsManager } from '../settings/capture-settings-manager'
 import type { StorageService } from '../storage'
@@ -59,7 +54,6 @@ interface PatternDetectorService {
 }
 
 interface MainWindowDependencies {
-  editionConfig: AppEditionConfig
   capture: {
     isCapturingNow: () => boolean
     requestStartCapture: () => void
@@ -75,7 +69,6 @@ interface MainWindowDependencies {
   apiKeyManager: ApiKeyManager
   customEndpointManager: CustomEndpointManager
   semanticService: SemanticService
-  accessProvider: AccessProvider
   captureSettingsManager: CaptureSettingsManager
   patternDetector?: PatternDetectorService
   getCaptureHotkeyLabel: () => string
@@ -88,9 +81,6 @@ interface MainWindowDependencies {
   }) => void
   databaseExportSync: {
     onSettingsChanged: () => Promise<void>
-  }
-  databaseUploadSync?: {
-    triggerUpload: () => Promise<{ success: boolean; error?: string }>
   }
   observation: {
     start: (durationMs: number) => ObservationState
@@ -243,76 +233,6 @@ export function initMainWindowIPC(dependencies: MainWindowDependencies): void {
 
   log.info('[MainWindow] Initializing IPC handlers...')
 
-  ipcMain.handle(
-    'main-window:getEditionConfig',
-    () => deps?.editionConfig ?? { edition: DEFAULT_EDITION },
-  )
-  ipcMain.handle('main-window:getAccessState', () => {
-    if (!deps) {
-      return {
-        edition: DEFAULT_EDITION,
-        isEnterpriseActivated: false,
-        customerSubscriptionStatus: 'idle',
-        enterpriseActivationStatus: null,
-        error: null,
-      } satisfies AccessState
-    }
-    return deps.accessProvider.getAccessState()
-  })
-  ipcMain.handle('main-window:refreshAccessState', async () => {
-    if (!deps) {
-      return {
-        edition: DEFAULT_EDITION,
-        isEnterpriseActivated: false,
-        customerSubscriptionStatus: 'idle',
-        enterpriseActivationStatus: null,
-        error: null,
-      } satisfies AccessState
-    }
-
-    await deps.accessProvider.refreshAccessState()
-    return deps.accessProvider.getAccessState()
-  })
-  ipcMain.handle(
-    'main-window:activateEnterpriseLicense',
-    async (_event, activationCode: string) => {
-      if (!deps) {
-        return { success: false, error: 'Dependencies not initialized' }
-      }
-
-      try {
-        await deps.accessProvider.activateEnterpriseLicense(activationCode)
-        return { success: true }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Activation failed'
-        return { success: false, error: message }
-      }
-    },
-  )
-
-  ipcMain.handle('main-window:getPendingConsent', async () => {
-    if (!deps) return null
-    try {
-      return await deps.accessProvider.getPendingConsent()
-    } catch (error) {
-      log.warn('[MainWindow] Failed to fetch pending consent document:', error)
-      return null
-    }
-  })
-
-  ipcMain.handle('main-window:submitConsentDecision', async (_event, outcome: ConsentOutcome) => {
-    if (!deps) {
-      return { success: false, error: 'Dependencies not initialized' }
-    }
-    try {
-      await deps.accessProvider.submitConsentDecision(outcome)
-      return { success: true }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Consent request failed'
-      return { success: false, error: message }
-    }
-  })
-
   // Theme
   ipcMain.handle('main-window:getTheme', () => {
     return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
@@ -459,41 +379,6 @@ export function initMainWindowIPC(dependencies: MainWindowDependencies): void {
     }
   })
 
-  // Subscription / managed key
-  deps.accessProvider.setUpdateCallback((state, payload) => {
-    if (payload?.key && deps) {
-      deps.apiKeyManager.saveApiKey(payload.key, 'managed')
-      deps.semanticService.updateApiKey(payload.key)
-    }
-    if (payload?.invalidate && deps && deps.apiKeyManager.getKeySource() === 'managed') {
-      log.info('[MainWindow] Invalidating stale managed key')
-      deps.apiKeyManager.deleteApiKey()
-      deps.semanticService.updateApiKey(null)
-    }
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('main-window:accessStateChanged', state)
-      mainWindow.webContents.send('main-window:subscriptionUpdate', {
-        status: state.customerSubscriptionStatus ?? 'idle',
-        error: state.error ?? payload?.error,
-      })
-    }
-  })
-
-  ipcMain.handle('main-window:startCheckout', async (_event, plan: SubscriptionPlan) => {
-    if (!deps) return
-    await deps.accessProvider.startCheckout(plan)
-  })
-
-  ipcMain.handle('main-window:openSubscriptionPortal', async () => {
-    if (!deps) return
-    await deps.accessProvider.openSubscriptionPortal()
-  })
-
-  ipcMain.handle('main-window:getSubscriptionStatus', () => {
-    if (!deps) return 'idle'
-    return deps.accessProvider.getAccessState().customerSubscriptionStatus ?? 'idle'
-  })
-
   // Patterns
   ipcMain.handle('main-window:getPatterns', () => {
     if (!deps) return []
@@ -598,13 +483,6 @@ export function initMainWindowIPC(dependencies: MainWindowDependencies): void {
       return { success: false, error: 'Dependencies not initialized' }
     }
     return exportDatabaseZip({ storage: deps.storage, parentWindow: getMainWindow() })
-  })
-
-  ipcMain.handle('main-window:syncDatabaseToRemote', async () => {
-    if (!deps?.databaseUploadSync) {
-      return { success: false, error: 'Not available' }
-    }
-    return deps.databaseUploadSync.triggerUpload()
   })
 
   // Observation (build exclusion list from live activity)

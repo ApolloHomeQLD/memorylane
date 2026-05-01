@@ -29,12 +29,9 @@ import { DeviceIdentity } from './settings/device-identity'
 import { PatternDetector } from './services/pattern-detector'
 import { UserContextBuilder } from './services/user-context-builder'
 import { RawDatabaseExportSync } from './services/raw-database-export-sync'
-import { DatabaseUploadSync } from './services/database-upload-sync'
 import { createMainRuntime, type MainRuntime } from './runtime'
 import { createObservationController, type ObservationController } from './observation-controller'
 import { getAppDirectoryName } from './paths'
-import { loadAppEditionConfig } from './edition'
-import { ENTERPRISE_BACKEND_CONFIG } from '../shared/constants'
 
 // Keep single-instance behavior in packaged app, but allow dev to run
 // alongside production for local debugging.
@@ -73,7 +70,6 @@ let runtime: MainRuntime | null = null
 let userContextBuilder: UserContextBuilder | null = null
 let patternDetector: PatternDetector | null = null
 let rawDatabaseExportSync: RawDatabaseExportSync | null = null
-let databaseUploadSync: DatabaseUploadSync | null = null
 let observation: ObservationController | null = null
 
 // Blocks `app.quit()` until all subscribers to native helpers have released
@@ -88,13 +84,11 @@ app.on('before-quit', (event) => {
   if (shutdownCompleted) return
   event.preventDefault()
 
-  runtime?.accessProvider.stopPeriodicRefresh()
   observation?.dispose()
 
   void Promise.allSettled([
     runtime?.dispose(),
     rawDatabaseExportSync?.stop(),
-    databaseUploadSync?.stop(),
   ]).finally(() => {
     shutdownCompleted = true
     app.quit()
@@ -113,7 +107,6 @@ app.on('second-instance', () => {
 
 app.on('ready', async () => {
   const startHidden = shouldStartHiddenOnLaunch()
-  const editionConfig = loadAppEditionConfig()
 
   try {
     const { ensurePermissions } = await import('./ui/permissions')
@@ -149,7 +142,6 @@ app.on('ready', async () => {
     await import('./ui/main-window')
 
   runtime = await createMainRuntime({
-    edition: editionConfig.edition,
     onCaptureStateChanged: () => {
       void updateTrayMenu()
       void sendStatusToRenderer()
@@ -161,7 +153,6 @@ app.on('ready', async () => {
     excludedWindowTitlePatterns: initialCaptureSettings.excludedWindowTitlePatterns,
     excludedUrlPatterns: initialCaptureSettings.excludedUrlPatterns,
     excludePrivateBrowsing: initialCaptureSettings.excludePrivateBrowsing,
-    deviceIdentity,
   })
 
   rawDatabaseExportSync = new RawDatabaseExportSync({
@@ -170,21 +161,6 @@ app.on('ready', async () => {
     getInstallationId: () => deviceIdentity.getPublicInstallationId(),
   })
   rawDatabaseExportSync.start()
-
-  if (editionConfig.edition === 'enterprise') {
-    databaseUploadSync = new DatabaseUploadSync({
-      storage: runtime.storage,
-      getDeviceId: () => deviceIdentity.getDeviceId(),
-      isActivated: () => runtime?.accessProvider.getAccessState().isEnterpriseActivated ?? false,
-      isSyncEnabled: () => captureSettingsManager.get().uploadDetailLevel !== 'off',
-      getStripOptions: () => {
-        const level = captureSettingsManager.get().uploadDetailLevel
-        return { detailLevel: level === 'detailed' ? 'detailed' : 'summary' }
-      },
-      backendUrl: ENTERPRISE_BACKEND_CONFIG.BACKEND_URL,
-    })
-    databaseUploadSync.start()
-  }
 
   userContextBuilder = new UserContextBuilder(runtime.storage, runtime.apiKeyManager)
   patternDetector = new PatternDetector(runtime.storage, runtime.apiKeyManager)
@@ -227,15 +203,6 @@ app.on('ready', async () => {
     storage: runtime.storage,
   })
 
-  if (editionConfig.edition === 'customer') {
-    const { initAutoUpdater } = await import('./updater')
-    initAutoUpdater(() => {
-      void updateTrayMenu()
-    })
-  } else {
-    log.info('[Updater] Skipping auto-updater for enterprise edition')
-  }
-
   const { sendObservationUpdate } = await import('./ui/main-window')
 
   observation = createObservationController({
@@ -244,25 +211,20 @@ app.on('ready', async () => {
   })
 
   initMainWindowIPC({
-    editionConfig,
     capture: captureCoordinator.controls,
     storage: runtime.storage,
     usageTracker: runtime.usageTracker,
     apiKeyManager: runtime.apiKeyManager,
     customEndpointManager: runtime.customEndpointManager,
     semanticService: runtime.semanticService,
-    accessProvider: runtime.accessProvider,
     captureSettingsManager,
     patternDetector: patternDetector ?? undefined,
     getCaptureHotkeyLabel: hotkeyManager.getLabel,
     reconfigureCaptureHotkey,
     updateExclusions: (exclusions) => runtime?.updateExclusions(exclusions),
     databaseExportSync: rawDatabaseExportSync,
-    databaseUploadSync: databaseUploadSync ?? undefined,
     observation,
   })
-
-  runtime.accessProvider.startPeriodicRefresh()
 
   captureCoordinator.resumeCaptureIfDesired('startup')
 
@@ -294,6 +256,5 @@ app.on('ready', async () => {
     },
   })
 
-  log.info(`[Startup] Running ${editionConfig.edition} edition`)
   log.info('MemoryLane started. Frame output dir:', runtime.capture.getScreenshotsDir())
 })

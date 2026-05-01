@@ -1,5 +1,3 @@
-import type { AppEditionConfig } from './edition'
-
 export interface InteractionContext {
   type: 'click' | 'keyboard' | 'scroll' | 'app_change'
   timestamp: number
@@ -63,7 +61,7 @@ export interface SearchOptions extends SearchFilters {
 
 export interface KeyStatus {
   hasKey: boolean
-  source: 'stored' | 'managed' | 'env' | 'none'
+  source: 'stored' | 'env' | 'none'
   maskedKey: string | null
 }
 
@@ -88,40 +86,6 @@ export interface LlmHealthStatus {
   consecutiveFailures: number
   lastError: string | null
   lastAttemptAt: number | null
-}
-
-export type SubscriptionPlan = 'explorer'
-
-export type SubscriptionStatus = 'idle' | 'awaiting_checkout' | 'polling' | 'error'
-
-export type EnterpriseActivationStatus =
-  | 'idle'
-  | 'inactive'
-  | 'activating'
-  | 'awaiting_consent'
-  | 'waiting_for_key'
-  | 'activated'
-  | 'error'
-
-export interface PendingConsent {
-  title: string
-  contentType: 'application/pdf'
-  bytesBase64: string
-}
-
-export type ConsentOutcome = 'accepted' | 'declined'
-
-export interface SubscriptionUpdate {
-  status: SubscriptionStatus
-  error?: string | undefined
-}
-
-export interface AccessState {
-  edition: AppEditionConfig['edition']
-  isEnterpriseActivated: boolean
-  customerSubscriptionStatus: SubscriptionStatus | null
-  enterpriseActivationStatus: EnterpriseActivationStatus | null
-  error: string | null
 }
 
 export interface SaveResult {
@@ -201,7 +165,6 @@ export interface CaptureSettings {
   semanticSnapshotModel: string
   patternDetectionModel: string
   patternDetectionEnabled: boolean
-  uploadDetailLevel: 'off' | 'summary' | 'detailed'
 }
 
 export interface InstalledApp {
@@ -219,8 +182,6 @@ export type McpEntryStatus = 'not-registered' | 'current' | 'stale'
 export type McpRegistrationStatus = Record<string, McpEntryStatus>
 
 export type SemanticPipelineMode = 'auto' | 'video' | 'image'
-
-export type UpdateState = 'idle' | 'downloading' | 'ready'
 
 export interface PatternInfo {
   id: string
@@ -240,13 +201,6 @@ export interface PatternInfo {
 }
 
 export interface MainWindowAPI {
-  getEditionConfig: () => Promise<AppEditionConfig>
-  getAccessState: () => Promise<AccessState>
-  refreshAccessState: () => Promise<AccessState>
-  onAccessStateChanged: (callback: (state: AccessState) => void) => void
-  activateEnterpriseLicense: (activationCode: string) => Promise<SaveResult>
-  getPendingConsent: () => Promise<PendingConsent | null>
-  submitConsentDecision: (outcome: ConsentOutcome) => Promise<SaveResult>
   getStatus: () => Promise<MainWindowStatus>
   toggleCapture: () => Promise<MainWindowStatus>
   onStatusChanged: (callback: (status: MainWindowStatus) => void) => void
@@ -264,11 +218,6 @@ export interface MainWindowAPI {
   deleteCustomEndpoint: () => Promise<SaveResult>
   getLlmHealth: () => Promise<LlmHealthStatus>
   testLlmConnection: () => Promise<void>
-  // Subscription
-  startCheckout: (plan: SubscriptionPlan) => Promise<void>
-  openSubscriptionPortal: () => Promise<void>
-  getSubscriptionStatus: () => Promise<SubscriptionStatus>
-  onSubscriptionUpdate: (callback: (update: SubscriptionUpdate) => void) => void
   // Privacy metadata
   listInstalledApps: () => Promise<InstalledApp[]>
   listSeenDomains: () => Promise<SeenDomain[]>
@@ -291,11 +240,6 @@ export interface MainWindowAPI {
   chooseDatabaseExportDirectory: (initialPath?: string) => Promise<DirectorySelectionResult>
   // Database export
   exportDatabaseZip: () => Promise<DatabaseExportResult>
-  syncDatabaseToRemote: () => Promise<{ success: boolean; error?: string }>
-  // Updater
-  getUpdateState: () => Promise<UpdateState>
-  onUpdateStateChanged: (callback: (state: UpdateState) => void) => void
-  installUpdate: () => Promise<void>
   openExternal: (url: string) => Promise<void>
   // Observation (build exclusion list from live activity)
   startObservation: (durationMs: number) => Promise<ObservationState>

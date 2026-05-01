@@ -11,7 +11,6 @@ import {
 } from './formatting'
 import { setDbPath, clearDbPath, type DbPathSource } from './config'
 import { getDefaultDbPath } from '../paths'
-import type { AppEdition } from '../../shared/edition'
 import type { StorageService, PatternWithStats, PatternSighting } from '../storage'
 import type { EmbeddingService } from '../processor/embedding'
 import log from '../logger'
@@ -22,7 +21,6 @@ export interface MCPServices {
 }
 
 export interface EditionContext {
-  edition: AppEdition
   source: DbPathSource
   currentDbPath: string
 }
@@ -220,7 +218,7 @@ export function registerTools(
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         try {
-          await reinitialize(getDefaultDbPath(getEditionContext().edition), 'default')
+          await reinitialize(getDefaultDbPath(), 'default')
         } catch {
           // ignore — surface the original failure
         }
@@ -258,7 +256,7 @@ export function registerTools(
     },
     async () => {
       clearDbPath()
-      const defaultPath = getDefaultDbPath(getEditionContext().edition)
+      const defaultPath = getDefaultDbPath()
       await reinitialize(defaultPath, 'default')
       return {
         content: [
@@ -281,12 +279,11 @@ export function registerTools(
     },
     async () => {
       const ctx = getEditionContext()
-      const defaultForEdition = getDefaultDbPath(ctx.edition)
+      const defaultPath = getDefaultDbPath()
       const payload = {
-        path: ctx.currentDbPath || defaultForEdition,
+        path: ctx.currentDbPath || defaultPath,
         source: ctx.source,
-        edition: ctx.edition,
-        defaultForEdition,
+        defaultPath,
       }
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],

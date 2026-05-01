@@ -78,28 +78,3 @@ export const PATTERN_DETECTION_CONFIG = {
   SETTLE_DELAY_MS: 60 * 1000, // 1 min after unlock before running
 }
 
-// Managed Key / Subscription Configuration
-export const MANAGED_KEY_CONFIG = {
-  BACKEND_URL:
-    process.env.NODE_ENV === 'development'
-      ? 'http://localhost:8000/'
-      : 'https://api.trymemorylane.com/',
-  POLL_INTERVAL_MS: 5_000,
-  POLL_TIMEOUT_MS: 600_000, // 10 minutes
-  KEY_REFRESH_INTERVAL_MS: 24 * 60 * 60 * 1000, // 24 hours
-}
-
-export const ENTERPRISE_BACKEND_CONFIG = {
-  get BACKEND_URL(): string {
-    return (
-      process.env.MEMORYLANE_BACKEND_URL ??
-      (process.env.NODE_ENV === 'development'
-        ? 'http://localhost:8000/api'
-        : 'https://enterprise.trymemorylane.com/api')
-    )
-  },
-  POLL_INTERVAL_MS: 2_000,
-  ACTIVATION_TIMEOUT_MS: 20_000,
-  CONSENT_DECISION_TIMEOUT_MS: 15 * 60 * 1000, // 15 minutes
-  STATUS_REFRESH_INTERVAL_MS: 5 * 60 * 1000, // 5 minutes
-}

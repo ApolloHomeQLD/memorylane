@@ -1,11 +1,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import * as os from 'os'
-import type { AppEdition } from '../shared/edition'
 
 const DEV_ELECTRON_EXECUTABLE_NAMES = new Set(['electron', 'electron.exe'])
 const APP_DIRECTORY_NAME = 'MemoryLane'
-const ENTERPRISE_DIRECTORY_SUFFIX = ' Enterprise'
 const DEV_APP_DIRECTORY_SUFFIX = '-dev'
 
 /**
@@ -19,15 +17,15 @@ const DEV_APP_DIRECTORY_SUFFIX = '-dev'
  * that matches `productName` in electron-builder.config.js, so the resulting path
  * aligns with Electron's userData directory for the enterprise build.
  */
-export function getAppDataPath(edition: AppEdition = 'customer'): string {
+export function getAppDataPath(): string {
   const dev = isDevRuntime()
-  return buildAppDataPath(process.platform, os.homedir(), process.env.APPDATA, dev, edition)
+  return buildAppDataPath(process.platform, os.homedir(), process.env.APPDATA, dev)
 }
 
-export function getDefaultDbPath(edition: AppEdition = 'customer'): string {
+export function getDefaultDbPath(): string {
   const dev = isDevRuntime()
   const dbFile = dev ? 'memorylane-dev.db' : 'memorylane.db'
-  return path.join(getAppDataPath(edition), dbFile)
+  return path.join(getAppDataPath(), dbFile)
 }
 
 export function isDevRuntime(): boolean {
@@ -37,10 +35,9 @@ export function isDevRuntime(): boolean {
   return process.env.NODE_ENV === 'development'
 }
 
-export function getAppDirectoryName(dev: boolean, edition: AppEdition = 'customer'): string {
-  const editionPart = edition === 'enterprise' ? ENTERPRISE_DIRECTORY_SUFFIX : ''
+export function getAppDirectoryName(dev: boolean): string {
   const devPart = dev ? DEV_APP_DIRECTORY_SUFFIX : ''
-  return `${APP_DIRECTORY_NAME}${editionPart}${devPart}`
+  return `${APP_DIRECTORY_NAME}${devPart}`
 }
 
 export function isPackagedElectronExecutable(execPath: string): boolean {
@@ -53,10 +50,9 @@ export function buildAppDataPath(
   homeDir: string,
   appDataDir: string | undefined,
   dev: boolean,
-  edition: AppEdition = 'customer',
 ): string {
   const pathApi = platform === 'win32' ? path.win32 : path.posix
-  const appDirectory = getAppDirectoryName(dev, edition)
+  const appDirectory = getAppDirectoryName(dev)
 
   if (platform === 'darwin') {
     return pathApi.join(homeDir, 'Library', 'Application Support', appDirectory)
@@ -67,11 +63,6 @@ export function buildAppDataPath(
   return pathApi.join(homeDir, '.config', appDirectory)
 }
 
-// Intentionally edition-agnostic: embedding model weights are identical across
-// editions, so both customer and enterprise installs share the same cache dir
-// (`MemoryLane/models`). This avoids duplicate ~100 MB downloads when a machine
-// runs both builds. If an edition-specific model is ever bundled, thread an
-// AppEdition param here and through EmbeddingService.
 export function getModelCacheDir(): string {
   return path.join(getAppDataPath(), 'models')
 }

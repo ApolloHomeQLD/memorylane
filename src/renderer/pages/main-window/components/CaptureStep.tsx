@@ -58,18 +58,7 @@ export function CaptureStep({
         <div className="rounded-lg bg-secondary/50 p-3 space-y-1">
           <p className="text-xs font-medium">You&apos;re all set - come back tomorrow!</p>
           <p className="text-xs text-muted-foreground">
-            Meanwhile, install our{' '}
-            <a
-              href="https://trymemorylane.com/guide#add-skills"
-              className="underline hover:text-foreground"
-              onClick={(e) => {
-                e.preventDefault()
-                api.openExternal('https://trymemorylane.com/guide#add-skills')
-              }}
-            >
-              Claude Cowork plugin
-            </a>{' '}
-            for the best experience.
+            Capture is running. Patterns will be detected after enough activity has been collected.
           </p>
         </div>
       )}
