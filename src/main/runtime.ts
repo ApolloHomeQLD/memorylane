@@ -4,9 +4,6 @@ import { app } from 'electron'
 import log from './logger'
 import { ApiKeyManager } from './settings/api-key-manager'
 import { CustomEndpointManager } from './settings/custom-endpoint-manager'
-import { DeviceIdentity } from './settings/device-identity'
-import { createAccessProvider, type AccessProvider } from './access'
-import type { AppEdition } from '../shared/edition'
 import { StorageService } from './storage'
 import { applyMigrations } from './storage/migrator'
 import { EmbeddingService } from './processor/embedding'
@@ -32,7 +29,6 @@ export interface MainRuntime {
   apiKeyManager: ApiKeyManager
   customEndpointManager: CustomEndpointManager
   semanticService: ActivitySemanticService
-  accessProvider: AccessProvider
   updateExclusions(exclusions: {
     apps: string[]
     windowTitlePatterns: string[]
@@ -51,8 +47,6 @@ export async function createMainRuntime(params: {
   excludedWindowTitlePatterns?: string[]
   excludedUrlPatterns?: string[]
   excludePrivateBrowsing?: boolean
-  deviceIdentity?: DeviceIdentity
-  edition: AppEdition
 }): Promise<MainRuntime> {
   const onCaptureStateChanged = params.onCaptureStateChanged ?? (() => undefined)
 
@@ -161,9 +155,6 @@ export async function createMainRuntime(params: {
   }
   interactionMonitor.onInteraction(interactionHandler)
 
-  const deviceIdentity = params.deviceIdentity ?? new DeviceIdentity()
-  const accessProvider = createAccessProvider(params.edition, deviceIdentity)
-
   let disposePromise: Promise<void> | null = null
 
   return {
@@ -173,7 +164,6 @@ export async function createMainRuntime(params: {
     apiKeyManager,
     customEndpointManager,
     semanticService,
-    accessProvider,
     updateExclusions(exclusions): void {
       blacklistCoordinator.updateExclusions(exclusions)
     },

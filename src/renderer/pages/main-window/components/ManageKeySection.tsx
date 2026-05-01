@@ -29,8 +29,6 @@ export function ManageKeySection({
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const isManaged = keyStatus.source === 'managed'
-
   const handleSave = useCallback(async () => {
     const key = inputValue.trim()
     if (key === '') {
@@ -73,14 +71,6 @@ export function ManageKeySection({
     }
   }, [api, onKeyDeleted])
 
-  const handleManageSubscription = useCallback(async () => {
-    try {
-      await api.openSubscriptionPortal()
-    } catch {
-      toast.error('Failed to open subscription portal')
-    }
-  }, [api])
-
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Enter') {
@@ -90,8 +80,8 @@ export function ManageKeySection({
     [handleSave],
   )
 
-  const canDelete = keyStatus.source === 'stored' || keyStatus.source === 'managed'
-  const showInput = !keyStatus.hasKey || (!isManaged && expanded)
+  const canDelete = keyStatus.source === 'stored'
+  const showInput = !keyStatus.hasKey || expanded
 
   return (
     <div className="space-y-3">
@@ -105,15 +95,9 @@ export function ManageKeySection({
               <span className="text-xs text-muted-foreground">(from env)</span>
             )}
           </div>
-          {isManaged ? (
-            <Button variant="ghost" size="sm" onClick={() => void handleManageSubscription()}>
-              Manage Subscription
-            </Button>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
-              {expanded ? 'Cancel' : 'Manage Key'}
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Cancel' : 'Manage Key'}
+          </Button>
         </div>
       )}
 

@@ -38,7 +38,6 @@ const DEFAULTS: CaptureSettings = {
   semanticSnapshotModel: '',
   patternDetectionModel: '',
   patternDetectionEnabled: true,
-  uploadDetailLevel: 'off',
 }
 
 export class CaptureSettingsManager {

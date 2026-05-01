@@ -13,7 +13,6 @@ import { Writable } from 'node:stream'
 import * as fs from 'fs'
 import { StorageService } from '../storage'
 import { getDefaultDbPath } from '../paths'
-import type { AppEdition } from '../../shared/edition'
 import log from '../logger'
 import { registerTools, type EditionContext, type MCPServices } from './tools'
 import type { DbPathSource } from './config'
@@ -77,7 +76,6 @@ over-anchor on it.
 - Activity IDs are opaque UUIDs — never fabricate them; always use IDs from tool results.`
 
 export interface StartContext {
-  edition: AppEdition
   source: DbPathSource
 }
 
@@ -85,7 +83,6 @@ export class MemoryLaneMCPServer {
   private server: McpServer
   private services: MCPServices | null = null
   private editionContext: EditionContext = {
-    edition: 'customer',
     source: 'default',
     currentDbPath: '',
   }
@@ -126,7 +123,7 @@ export class MemoryLaneMCPServer {
   private async initializeServices(dbPath?: string): Promise<void> {
     if (this.services) return
 
-    const resolvedPath = dbPath || getDefaultDbPath(this.editionContext.edition)
+    const resolvedPath = dbPath || getDefaultDbPath()
 
     if (!fs.existsSync(resolvedPath)) {
       // Just a warning, not an error - database might be created on first write

@@ -8,7 +8,6 @@ import log from '../logger'
 import { formatBytes, formatNumber } from '../utils/formatters'
 import type { StorageService } from '../storage'
 import { sendStatusToRenderer, openMainWindow } from './main-window'
-import { getUpdateState, quitAndInstall } from '../updater'
 import { createTrayPrivacyState } from './tray-privacy-state'
 
 interface TrayDependencies {
@@ -110,16 +109,7 @@ export const updateTrayMenu = async (): Promise<void> => {
 
   const usageStatsSubmenu = await buildUsageStatsSubmenu()
 
-  const updateState = getUpdateState()
   const contextMenu = Menu.buildFromTemplate([
-    ...(updateState === 'ready'
-      ? [
-          { label: 'Install Update Now (Restart)', click: () => void quitAndInstall() },
-          { type: 'separator' as const },
-        ]
-      : updateState === 'downloading'
-        ? [{ label: 'Downloading Update...', enabled: false }, { type: 'separator' as const }]
-        : []),
     ...(isPrivacyBlocked
       ? [
           {

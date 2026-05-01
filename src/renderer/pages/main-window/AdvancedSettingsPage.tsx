@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useMainWindowAPI } from '@/renderer/hooks/use-main-window-api'
-import type { AppEditionConfig } from '@/shared/edition'
 import type { CaptureSettings, CustomEndpointStatus, KeyStatus, SemanticPipelineMode } from '@types'
 import { AiModelsSection } from './components/advanced-settings/AiModelsSection'
 import { CapturePrivacySection } from './components/advanced-settings/CapturePrivacySection'
@@ -12,7 +11,6 @@ import { detectHotkeyPlatform, toRecordedAccelerator } from './hotkey-utils'
 export function AdvancedSettingsPage({ onBack }: { onBack: () => void }): React.JSX.Element {
   const api = useMainWindowAPI()
   const hotkeyPlatform = useMemo(() => detectHotkeyPlatform(), [])
-  const [editionConfig, setEditionConfig] = useState<AppEditionConfig | null>(null)
   const [form, setForm] = useState<CaptureSettings | null>(null)
   const [endpointStatus, setEndpointStatus] = useState<CustomEndpointStatus | null>(null)
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null)
@@ -22,13 +20,11 @@ export function AdvancedSettingsPage({ onBack }: { onBack: () => void }): React.
   const [recordingHotkey, setRecordingHotkey] = useState(false)
 
   const load = useCallback(async () => {
-    const [config, captureSettings, endpoint, key] = await Promise.all([
-      api.getEditionConfig(),
+    const [captureSettings, endpoint, key] = await Promise.all([
       api.getCaptureSettings(),
       api.getCustomEndpoint(),
       api.getKeyStatus(),
     ])
-    setEditionConfig(config)
     setForm(captureSettings)
     setEndpointStatus(endpoint)
     setKeyStatus(key)
@@ -151,19 +147,6 @@ export function AdvancedSettingsPage({ onBack }: { onBack: () => void }): React.
     setForm((prev) => (prev ? { ...prev, captureHotkeyAccelerator: value } : prev))
   }, [])
 
-  const setUploadDetailLevel = useCallback(
-    (level: 'off' | 'summary' | 'detailed'): void => {
-      setForm((prev) => (prev ? { ...prev, uploadDetailLevel: level } : prev))
-      const toastByLevel = {
-        off: 'Sharing disabled',
-        summary: 'Sharing summary only',
-        detailed: 'Sharing detailed activities',
-      } as const
-      save({ uploadDetailLevel: level }, toastByLevel[level])
-    },
-    [save],
-  )
-
   const commitDatabaseExportDirectory = useCallback(
     (databaseExportDirectory: string): void => {
       setForm((prev) => (prev ? { ...prev, databaseExportDirectory } : prev))
@@ -263,37 +246,30 @@ export function AdvancedSettingsPage({ onBack }: { onBack: () => void }): React.
 
           <div className="border-t border-border" />
 
-          {editionConfig?.edition !== 'enterprise' && (
-            <>
-              <AiModelsSection
-                api={api}
-                open={aiModelsOpen}
-                onToggle={() => setAiModelsOpen((v) => !v)}
-                form={form}
-                keyStatus={keyStatus}
-                endpointStatus={endpointStatus}
-                onKeyStatusChanged={() => void refreshKeyStatus()}
-                onEndpointStatusChanged={() => void refreshEndpointStatus()}
-                onSemanticPipelineModeChange={setSemanticPipelineMode}
-                onSettingChange={setNumericSetting}
-                onSettingCommit={commitNumericSetting}
-                onModelChange={commitModelChange}
-                onPatternDetectionEnabledChange={setPatternDetectionEnabled}
-              />
+          <AiModelsSection
+            api={api}
+            open={aiModelsOpen}
+            onToggle={() => setAiModelsOpen((v) => !v)}
+            form={form}
+            keyStatus={keyStatus}
+            endpointStatus={endpointStatus}
+            onKeyStatusChanged={() => void refreshKeyStatus()}
+            onEndpointStatusChanged={() => void refreshEndpointStatus()}
+            onSemanticPipelineModeChange={setSemanticPipelineMode}
+            onSettingChange={setNumericSetting}
+            onSettingCommit={commitNumericSetting}
+            onModelChange={commitModelChange}
+            onPatternDetectionEnabledChange={setPatternDetectionEnabled}
+          />
 
-              <div className="border-t border-border" />
-            </>
-          )}
+          <div className="border-t border-border" />
 
           <ConnectionsDataSection
             api={api}
-            editionConfig={editionConfig}
             open={connectionsDataOpen}
             onToggle={() => setConnectionsDataOpen((v) => !v)}
             databaseExportDirectory={form.databaseExportDirectory}
             onDatabaseExportDirectoryChange={commitDatabaseExportDirectory}
-            uploadDetailLevel={form.uploadDetailLevel}
-            onUploadDetailLevelChange={setUploadDetailLevel}
           />
         </>
       )}

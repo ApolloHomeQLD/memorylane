@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import log from '../logger'
 
-export type KeySource = 'stored' | 'managed' | 'env' | 'none'
+export type KeySource = 'stored' | 'env' | 'none'
 
 export interface KeyStatus {
   hasKey: boolean
@@ -19,11 +19,7 @@ export class ApiKeyManager {
     this.configPath = path.join(app.getPath('userData'), 'secure-config.json')
   }
 
-  /**
-   * Save API key using Electron's safeStorage for encryption.
-   * Pass source = 'managed' when the key was provisioned via subscription.
-   */
-  public saveApiKey(key: string, source: 'byok' | 'managed' = 'byok'): void {
+  public saveApiKey(key: string, source: 'byok' = 'byok'): void {
     if (!safeStorage.isEncryptionAvailable()) {
       throw new Error('Secure storage is not available on this system')
     }
@@ -114,28 +110,12 @@ export class ApiKeyManager {
    */
   public getKeySource(): KeySource {
     if (this.getStoredKey()) {
-      return this.getStoredSource() === 'managed' ? 'managed' : 'stored'
+      return 'stored'
     }
     if (process.env.OPENROUTER_API_KEY) {
       return 'env'
     }
     return 'none'
-  }
-
-  /**
-   * Read the source field from the stored config ('byok' | 'managed')
-   */
-  private getStoredSource(): string | null {
-    try {
-      if (!fs.existsSync(this.configPath)) {
-        return null
-      }
-      const configData = fs.readFileSync(this.configPath, 'utf-8')
-      const config = JSON.parse(configData)
-      return config.source ?? null
-    } catch {
-      return null
-    }
   }
 
   /**

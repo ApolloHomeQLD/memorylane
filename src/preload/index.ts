@@ -2,23 +2,11 @@
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { ConsentOutcome } from '../shared/types'
 
 console.log('[Preload] Script loading...')
 
 // Expose main window API to renderer (consolidated API)
 contextBridge.exposeInMainWorld('mainWindowAPI', {
-  getEditionConfig: () => ipcRenderer.invoke('main-window:getEditionConfig'),
-  getAccessState: () => ipcRenderer.invoke('main-window:getAccessState'),
-  refreshAccessState: () => ipcRenderer.invoke('main-window:refreshAccessState'),
-  onAccessStateChanged: (callback: (state: unknown) => void) => {
-    ipcRenderer.on('main-window:accessStateChanged', (_event, state) => callback(state))
-  },
-  activateEnterpriseLicense: (activationCode: string) =>
-    ipcRenderer.invoke('main-window:activateEnterpriseLicense', activationCode),
-  getPendingConsent: () => ipcRenderer.invoke('main-window:getPendingConsent'),
-  submitConsentDecision: (outcome: ConsentOutcome) =>
-    ipcRenderer.invoke('main-window:submitConsentDecision', outcome),
   // Capture control
   getStatus: () => ipcRenderer.invoke('main-window:getStatus'),
   toggleCapture: () => ipcRenderer.invoke('main-window:toggleCapture'),
@@ -41,13 +29,6 @@ contextBridge.exposeInMainWorld('mainWindowAPI', {
   deleteCustomEndpoint: () => ipcRenderer.invoke('main-window:deleteCustomEndpoint'),
   getLlmHealth: () => ipcRenderer.invoke('main-window:getLlmHealth'),
   testLlmConnection: () => ipcRenderer.invoke('main-window:testLlmConnection'),
-  // Subscription
-  startCheckout: (plan: string) => ipcRenderer.invoke('main-window:startCheckout', plan),
-  openSubscriptionPortal: () => ipcRenderer.invoke('main-window:openSubscriptionPortal'),
-  getSubscriptionStatus: () => ipcRenderer.invoke('main-window:getSubscriptionStatus'),
-  onSubscriptionUpdate: (callback: (update: unknown) => void) => {
-    ipcRenderer.on('main-window:subscriptionUpdate', (_event, update) => callback(update))
-  },
   // Privacy metadata
   listInstalledApps: () => ipcRenderer.invoke('main-window:listInstalledApps'),
   listSeenDomains: () => ipcRenderer.invoke('main-window:listSeenDomains'),
@@ -75,7 +56,6 @@ contextBridge.exposeInMainWorld('mainWindowAPI', {
     ipcRenderer.invoke('main-window:chooseDatabaseExportDirectory', initialPath),
   // Database export
   exportDatabaseZip: () => ipcRenderer.invoke('main-window:exportDatabaseZip'),
-  syncDatabaseToRemote: () => ipcRenderer.invoke('main-window:syncDatabaseToRemote'),
   // Shell
   openExternal: (url: string) => ipcRenderer.invoke('main-window:openExternal', url),
   // Observation (build exclusion list from live activity)
